@@ -1,0 +1,115 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile metadata owned by an authenticated EMosque user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "Optional user email address (private)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "A user's saved mosque bookmark for quick prayer times and Maps navigation.",
+      "type": "object",
+      "properties": {
+        "mosqueId": { "type": "string", "description": "Referenced mosque document ID." },
+        "mosqueName": { "type": "string", "description": "Cached mosque display name." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["mosqueId", "mosqueName", "createdAt"]
+    },
+    "Mosque": {
+      "title": "Mosque",
+      "description": "Registered mosque record with daily prayer times, location metadata, amenities, and caretaker ownership.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "description": "Auth UID of the user who registered and maintains this mosque." },
+        "ownerName": { "type": "string", "description": "Display name of the mosque caretaker/registrant." },
+        "visibility": { "type": "string", "enum": ["public"], "description": "Directory visibility flag queried by clients." },
+        "name": { "type": "string", "description": "Official mosque name." },
+        "description": { "type": "string", "description": "Overview, history, or welcoming note." },
+        "address": { "type": "string", "description": "Street address for Google Maps navigation." },
+        "city": { "type": "string", "description": "City or district." },
+        "state": { "type": "string", "description": "State or union territory." },
+        "country": { "type": "string", "description": "Country name." },
+        "placeId": { "type": "string", "description": "Verified Google Maps Place ID." },
+        "latitude": { "type": "number", "description": "Optional GPS latitude (-90 to 90)." },
+        "longitude": { "type": "number", "description": "Optional GPS longitude (-180 to 180)." },
+        "contactPhone": { "type": "string", "description": "Optional mosque office contact phone." },
+        "capacity": { "type": "integer", "description": "Optional prayer hall capacity." },
+        "amenities": { "type": "array", "description": "Bounded list of available mosque amenities (max 12)." },
+        "imageKey": { "type": "string", "enum": ["hero", "courtyard", "lantern"], "description": "Bundled architectural image key." },
+        "prayerTimes": { "type": "object", "description": "Daily salah schedule map containing fajr, dhuhr, asr, maghrib, isha, jummah." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["ownerUid", "ownerName", "visibility", "name", "address", "city", "state", "country", "placeId", "amenities", "imageKey", "prayerTimes", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Timely notice published by a mosque caretaker to the community.",
+      "type": "object",
+      "properties": {
+        "mosqueId": { "type": "string", "description": "Parent mosque document ID." },
+        "mosqueName": { "type": "string", "description": "Denormalized mosque name." },
+        "ownerUid": { "type": "string", "description": "Auth UID matching the parent mosque ownerUid." },
+        "visibility": { "type": "string", "enum": ["public"], "description": "Directory visibility flag." },
+        "title": { "type": "string", "description": "Headline of the announcement." },
+        "body": { "type": "string", "description": "Full message text." },
+        "priority": { "type": "string", "enum": ["NORMAL", "IMPORTANT", "URGENT"], "description": "Urgency level." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["mosqueId", "mosqueName", "ownerUid", "visibility", "title", "body", "priority", "createdAt", "updatedAt"]
+    },
+    "CommunityEvent": {
+      "title": "CommunityEvent",
+      "description": "Scheduled lecture, gathering, Quran circle, or charity event hosted at a mosque.",
+      "type": "object",
+      "properties": {
+        "mosqueId": { "type": "string", "description": "Parent mosque document ID." },
+        "mosqueName": { "type": "string", "description": "Denormalized mosque name." },
+        "ownerUid": { "type": "string", "description": "Auth UID matching the parent mosque ownerUid." },
+        "visibility": { "type": "string", "enum": ["public"], "description": "Directory visibility flag." },
+        "title": { "type": "string", "description": "Event title." },
+        "description": { "type": "string", "description": "Event details and notes." },
+        "category": { "type": "string", "enum": ["LECTURE", "COMMUNITY", "YOUTH", "CHARITY", "QURAN", "IFTAR"], "description": "Event category." },
+        "dateLabel": { "type": "string", "description": "Human-readable event date." },
+        "timeLabel": { "type": "string", "description": "Human-readable event time range." },
+        "locationNote": { "type": "string", "description": "Optional hall/room note." },
+        "eventEpochMillis": { "type": "integer", "description": "Epoch timestamp for chronological sorting." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["mosqueId", "mosqueName", "ownerUid", "visibility", "title", "category", "dateLabel", "timeLabel", "eventEpochMillis", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated user profile."
+    },
+    "/users/{userId}/bookmarks/{mosqueId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "User-scoped saved mosques."
+    },
+    "/mosques/{mosqueId}": {
+      "schema": { "$ref": "#/entities/Mosque" },
+      "description": "Shared community mosque directory with prayer times and Maps location."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Mosque announcements feed managed by each mosque's owner."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/CommunityEvent" },
+      "description": "Community events feed managed by each mosque's owner."
+    }
+  }
+}

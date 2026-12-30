@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">EMosque</string>
+    <string name="tagline">Prayer times, announcements, community events &amp; Google Maps directions</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="nav_mosques">Mosques</string>
+    <string name="nav_community">Community</string>
+    <string name="nav_profile">Profile</string>
+    <string name="action_register_mosque">Register Mosque</string>
+    <string name="action_navigate">Navigate</string>
+    <string name="action_open_maps">Open in Google Maps</string>
+    <string name="action_nearby_maps">Nearby in Maps</string>
+    <string name="action_view_pin">View Pin</string>
+    <string name="action_sign_out">Sign Out</string>
+    <string name="action_enable_location">Enable Location</string>
+    <string name="action_use_gps">Use Current GPS</string>
+    <string name="tab_announcements">Announcements</string>
+    <string name="tab_events">Events</string>
+    <string name="empty_mosques_title">No mosques registered yet</string>
+    <string name="empty_mosques_subtitle">Be the first to add your local masjid with daily prayer times and Google Maps directions.</string>
+    <string name="empty_announcements_title">No announcements yet</string>
+    <string name="empty_announcements_subtitle">Mosque caretakers can post Jummah updates and community notices from any registered mosque.</string>
+    <string name="empty_events_title">No upcoming events</string>
+    <string name="empty_events_subtitle">Add lectures, Quran circles, charity drives, and gatherings from your registered mosque.</string>
+</resources>

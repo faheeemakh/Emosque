@@ -1,0 +1,244 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Primitive Helpers ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimeStr(val) {
+      return val is string && val.size() >= 1 && val.size() <= 20;
+    }
+
+    function isValidPrayerTimes(pt) {
+      return pt is map &&
+             pt.keys().hasAll(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'jummah']) &&
+             pt.keys().hasOnly(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'jummah']) &&
+             isValidTimeStr(pt.fajr) &&
+             isValidTimeStr(pt.dhuhr) &&
+             isValidTimeStr(pt.asr) &&
+             isValidTimeStr(pt.maghrib) &&
+             isValidTimeStr(pt.isha) &&
+             isValidTimeStr(pt.jummah);
+    }
+
+    // ---- Entity Validation Helpers ----
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBookmark(data, mosqueId) {
+      return data.mosqueId is string && data.mosqueId == mosqueId &&
+             data.mosqueName is string && data.mosqueName.size() >= 2 && data.mosqueName.size() <= 100 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidMosque(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+             data.visibility == 'public' &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 600)) &&
+             data.address is string && data.address.size() >= 4 && data.address.size() <= 200 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+             (!('state' in data) || (data.state is string && data.state.size() <= 80)) &&
+             (!('country' in data) || (data.country is string && data.country.size() <= 80)) &&
+             (!('placeId' in data) || (data.placeId is string && data.placeId.size() <= 256)) &&
+             (!('latitude' in data) || (data.latitude is number && data.latitude >= -90 && data.latitude <= 90)) &&
+             (!('longitude' in data) || (data.longitude is number && data.longitude >= -180 && data.longitude <= 180)) &&
+             (!('contactPhone' in data) || (data.contactPhone is string && data.contactPhone.size() <= 30)) &&
+             (!('capacity' in data) || (data.capacity is int && data.capacity >= 0 && data.capacity <= 100000)) &&
+             data.amenities is list && data.amenities.size() <= 12 &&
+             (data.amenities.size() == 0 || data.amenities[0] is string) &&
+             data.imageKey in ['hero', 'courtyard', 'lantern'] &&
+             isValidPrayerTimes(data.prayerTimes) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAnnouncement(data) {
+      return isValidId(data.mosqueId) &&
+             data.mosqueName is string && data.mosqueName.size() >= 2 && data.mosqueName.size() <= 100 &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.visibility == 'public' &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() >= 4 && data.body.size() <= 1000 &&
+             data.priority in ['NORMAL', 'IMPORTANT', 'URGENT'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEvent(data) {
+      return isValidId(data.mosqueId) &&
+             data.mosqueName is string && data.mosqueName.size() >= 2 && data.mosqueName.size() <= 100 &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.visibility == 'public' &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 1000)) &&
+             data.category in ['LECTURE', 'COMMUNITY', 'YOUTH', 'CHARITY', 'QURAN', 'IFTAR'] &&
+             data.dateLabel is string && data.dateLabel.size() >= 2 && data.dateLabel.size() <= 60 &&
+             data.timeLabel is string && data.timeLabel.size() >= 2 && data.timeLabel.size() <= 40 &&
+             (!('locationNote' in data) || (data.locationNote is string && data.locationNote.size() <= 120)) &&
+             data.eventEpochMillis is int && data.eventEpochMillis >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // ---- Private User Profile ----
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // ---- User Bookmarks Subcollection ----
+      match /bookmarks/{mosqueId} {
+        allow get: if isOwner(userId) && isValidId(mosqueId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(mosqueId) &&
+                         incoming().keys().hasAll(['mosqueId', 'mosqueName', 'createdAt']) &&
+                         incoming().keys().hasOnly(['mosqueId', 'mosqueName', 'createdAt']) &&
+                         isValidBookmark(incoming(), mosqueId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(mosqueId);
+      }
+    }
+
+    // ---- Shared Mosque Directory ----
+    match /mosques/{mosqueId} {
+      allow get: if isSignedIn() && isValidId(mosqueId) &&
+                    (existing().visibility == 'public' || existing().ownerUid == request.auth.uid);
+      allow list: if isSignedIn() &&
+                     (resource.data.visibility == 'public' || resource.data.ownerUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(mosqueId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['ownerUid', 'ownerName', 'visibility', 'name', 'address', 'city', 'state', 'country', 'placeId', 'amenities', 'imageKey', 'prayerTimes', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'ownerName', 'visibility', 'name', 'description', 'address', 'city', 'state', 'country', 'placeId', 'latitude', 'longitude', 'contactPhone', 'capacity', 'amenities', 'imageKey', 'prayerTimes', 'createdAt', 'updatedAt']) &&
+                       isValidMosque(incoming()) &&
+                       incoming().state.size() >= 2 &&
+                       incoming().country.size() >= 2 &&
+                       incoming().placeId.size() >= 5;
+
+      allow update: if isSignedIn() &&
+                       isValidId(mosqueId) &&
+                       isValidMosque(incoming()) &&
+                       existing().ownerUid == request.auth.uid &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().createdAt == existing().createdAt &&
+                       (!('placeId' in incoming()) || incoming().placeId.size() >= 5) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'description', 'address', 'city', 'state', 'country',
+                         'placeId', 'latitude', 'longitude', 'contactPhone', 'capacity',
+                         'amenities', 'imageKey', 'prayerTimes', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(mosqueId) && existing().ownerUid == request.auth.uid;
+    }
+
+    // ---- Announcements ----
+    match /announcements/{announcementId} {
+      allow get: if isSignedIn() && isValidId(announcementId) &&
+                    (existing().visibility == 'public' || existing().ownerUid == request.auth.uid);
+      allow list: if isSignedIn() &&
+                     (resource.data.visibility == 'public' || resource.data.ownerUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(announcementId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['mosqueId', 'mosqueName', 'ownerUid', 'visibility', 'title', 'body', 'priority', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['mosqueId', 'mosqueName', 'ownerUid', 'visibility', 'title', 'body', 'priority', 'createdAt', 'updatedAt']) &&
+                       isValidAnnouncement(incoming()) &&
+                       exists(/databases/$(database)/documents/mosques/$(incoming().mosqueId)) &&
+                       get(/databases/$(database)/documents/mosques/$(incoming().mosqueId)).data.ownerUid == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+                       isValidId(announcementId) &&
+                       isValidAnnouncement(incoming()) &&
+                       existing().ownerUid == request.auth.uid &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().mosqueId == existing().mosqueId &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'priority', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(announcementId) && existing().ownerUid == request.auth.uid;
+    }
+
+    // ---- Community Events ----
+    match /events/{eventId} {
+      allow get: if isSignedIn() && isValidId(eventId) &&
+                    (existing().visibility == 'public' || existing().ownerUid == request.auth.uid);
+      allow list: if isSignedIn() &&
+                     (resource.data.visibility == 'public' || resource.data.ownerUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(eventId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['mosqueId', 'mosqueName', 'ownerUid', 'visibility', 'title', 'category', 'dateLabel', 'timeLabel', 'eventEpochMillis', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['mosqueId', 'mosqueName', 'ownerUid', 'visibility', 'title', 'description', 'category', 'dateLabel', 'timeLabel', 'locationNote', 'eventEpochMillis', 'createdAt', 'updatedAt']) &&
+                       isValidEvent(incoming()) &&
+                       exists(/databases/$(database)/documents/mosques/$(incoming().mosqueId)) &&
+                       get(/databases/$(database)/documents/mosques/$(incoming().mosqueId)).data.ownerUid == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+                       isValidId(eventId) &&
+                       isValidEvent(incoming()) &&
+                       existing().ownerUid == request.auth.uid &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().mosqueId == existing().mosqueId &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'description', 'category', 'dateLabel',
+                         'timeLabel', 'locationNote', 'eventEpochMillis', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(eventId) && existing().ownerUid == request.auth.uid;
+    }
+  }
+}

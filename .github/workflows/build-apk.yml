@@ -23,7 +23,7 @@ jobs:
 
       - name: Fix missing debug.keystore and GOOGLE_PLACES_API_KEY
         run: |
-          echo "GOOGLE_PLACES_API_KEY=DUMMY_KEY_FOR_BUILD" >> .env.example
+          echo "GOOGLE_PLACES_API_KEY=DUMMY_KEY_FOR_BUILD" > .env.example
           keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Grant execute permission for gradlew
